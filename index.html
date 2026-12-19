@@ -116,6 +116,8 @@ h3{font-size:14px;margin:14px 0 4px}
 .mod{background:var(--surface);border-radius:20px;padding:20px;width:min(94vw,390px);display:flex;flex-direction:column;gap:10px}
 .mod h3{margin:0;font-size:17px}.mod input{width:100%;padding:9px 12px}
 .mod .r{display:flex;gap:8px;flex-wrap:wrap}.mod .r .btn{flex:1}
+.st-free{--c:var(--accent);--cb:var(--input)}
+@media (prefers-color-scheme:dark){.st-free .chip,.st-free .pill{color:#0b1220}}
 .pdg{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}.pdg label{font-size:11px;color:var(--muted);display:flex;flex-direction:column;gap:2px}.pdg input{padding:6px}
 .mod select{width:100%;background:var(--input);color:var(--text);border:1px solid var(--line);border-radius:10px;padding:8px;font-family:inherit}
 </style>
@@ -125,7 +127,7 @@ h3{font-size:14px;margin:14px 0 4px}
 <body>
 <div class="wrap">
   <h1>📚 برنامه‌ریز مطالعه</h1>
-  <p class="sub">درس‌ها و تاریخ امتحان‌هایتان را اضافه کنید، بعد با «برنامه‌ساز هوشمند» برنامهٔ هفتگی بسازید.</p>
+  <p class="sub">درس‌هایتان را اضافه کنید (تاریخ آزمون اختیاری است)، بعد با «برنامه‌ساز هوشمند» برنامهٔ هفتگی بسازید.</p>
   <div class="acctop"><button class="btn" id="accbtn">☁ حساب ابری</button><span class="mt" id="accst">ذخیره فقط روی همین دستگاه</span></div>
   <div class="stats" id="stats"></div>
   <h2>🎯 جدول اولویت‌بندی</h2><div class="panel" id="tbl"></div>
@@ -162,16 +164,17 @@ h3{font-size:14px;margin:14px 0 4px}
 </div></div>
 <div class="ov" id="ov2"><div class="mod"><h3>افزودن درس</h3>
   <input type="text" id="an" placeholder="نام درس (مثلاً ریاضی)" list="common"><datalist id="common"><option value="ریاضی"><option value="علوم"><option value="فیزیک"><option value="شیمی"><option value="زیست‌شناسی"><option value="ادبیات فارسی"><option value="عربی"><option value="قرآن"><option value="زبان انگلیسی"><option value="تاریخ"><option value="جغرافیا"><option value="مطالعات اجتماعی"><option value="دینی"><option value="نگارش و املا"><option value="هندسه"><option value="کامپیوتر"><option value="کارگاه"></datalist>
-  <label class="mt">تاریخ آزمون</label><input type="date" id="ad">
+  <label class="mt">تاریخ آزمون / موعد (اختیاری؛ اگر ندارد خالی بگذارید)</label><input type="date" id="ad">
   <label class="mt">سختی درس</label><select id="adf"><option value="1">1 — آسان</option><option value="2">2</option><option value="3" selected>3</option><option value="4">4</option><option value="5">5 — خیلی سخت</option></select>
   <label class="mt">تسلط فعلی</label><select id="amf"><option value="1">1 — اصلاً مسلط نیستم</option><option value="2">2</option><option value="3" selected>3</option><option value="4">4</option><option value="5">5 — کاملاً مسلطم</option></select>
   <div class="mt" id="amsg"></div>
   <div class="r"><button class="btn pri" id="asv">ذخیره</button><button class="btn" id="asn">ذخیره و درس بعدی</button></div>
   <button class="btn" id="acl">بستن</button></div></div>
 <div class="ov" id="ov3"><div class="mod" style="width:min(94vw,440px)"><h3>✨ برنامه‌ساز هوشمند</h3>
-  <div class="mt">از امروز تا آخرین امتحان، ساعت‌های باقی‌ماندهٔ هر درس را بر اساس اولویت، سختی و نزدیکی امتحان بین روزها پخش می‌کند.</div>
+  <div class="mt">درس‌های دارای موعد از امروز تا امتحانشان و درس‌های بدون موعد با هدف هفتگی‌شان، بر اساس اولویت و سختی بین روزها پخش می‌شوند.</div>
   <div class="mt">هر روز چند ساعت می‌توانید درس بخوانید؟ (۰ = استراحت)</div><div class="pdg" id="pdays"></div>
   <label class="mt">ذخیرهٔ شناور (٪ هر روز خالی بماند): <input type="number" id="pbuf" min="0" max="40" style="width:70px"></label>
+  <label class="mt">طول برنامه برای درس‌های بدون موعد (هفته): <input type="number" id="pwk" min="1" max="12" value="4" style="width:70px"></label>
   <label class="mt"><input type="checkbox" id="pclr" checked> پارت‌های خودکار قبلی (تیک‌نخورده) پاک شوند</label>
   <div class="mt" id="pmsg"></div>
   <div class="r"><button class="btn pri" id="pgo">ساخت برنامه</button><button class="btn" id="pcl">بستن</button></div></div></div>
@@ -192,31 +195,32 @@ const today=()=>{const t=new Date();return new Date(t.getFullYear(),t.getMonth()
 const parse=s=>{const [y,m,d]=s.split('-').map(Number);return new Date(y,m-1,d)};
 const dfmt=new Intl.DateTimeFormat('fa-IR-u-ca-persian',{weekday:'long',day:'numeric',month:'long'});
 function calc(it){
-  const days=Math.round((parse(it.date)-today())/864e5);
-  const c=S.cfg;
-  const st=(days<0||it.ok)?'past':days<=c.red?'near':days<=c.yellow?'mid':'far';
-  const sug=(it.diff+6-it.mast)/2;
-  const fin=it.custom==null?sug:it.custom;
-  const need=(it.diff+6-it.mast)/2;
-  const urg=5*(1-Math.min(Math.max(days,0),c.horizon)/c.horizon);
-  const score=(days<0||it.ok)?-1:0.5*need+0.5*urg;
-  return {days,st,sug,fin,rem:Math.max(0,fin-it.done),pct:fin?Math.min(1,it.done/fin):0,score};
+  const c=S.cfg,free=!it.date;
+  const days=free?null:Math.round((parse(it.date)-today())/864e5);
+  const st=it.ok?'past':free?'free':days<0?'past':days<=c.red?'near':days<=c.yellow?'mid':'far';
+  const sug=(it.diff+6-it.mast)/2,fin=it.custom==null?sug:it.custom;
+  let done=it.done;
+  if(free){const t=today(),o=(t.getDay()+1)%7,k0=iso(new Date(t.getFullYear(),t.getMonth(),t.getDate()-o)),k6=iso(new Date(t.getFullYear(),t.getMonth(),t.getDate()-o+6));
+    done=S.parts.filter(p=>p.done&&p.sub===it.id&&p.day>=k0&&p.day<=k6).reduce((s,p)=>s+p.h,0)}
+  const urg=free?1.5:5*(1-Math.min(Math.max(days,0),c.horizon)/c.horizon);
+  const score=(it.ok||(days!=null&&days<0))?-1:0.5*sug+0.5*urg;
+  return {days,st,sug,fin,done,rem:Math.max(0,fin-done),pct:fin?Math.min(1,done/fin):0,score,free};
 }
 function render(){
   const info=S.items.map(it=>({it,c:calc(it)}));
   let ord=[...info].sort((a,b)=>b.c.score-a.c.score||a.c.days-b.c.days);
   if(S.manual&&S.order){ord=S.order.map(id=>info.find(x=>x.it.id===id)).filter(Boolean).concat(info.filter(x=>!S.order.includes(x.it.id)));ord.sort((a,b)=>(a.it.ok||a.c.days<0)-(b.it.ok||b.c.days<0))}
   ord.forEach((x,i)=>x.rank=i+1);ORD=ord;
-  const list=S.sort==='prio'?[...info].sort((a,b)=>a.rank-b.rank):[...info].sort((a,b)=>a.it.date<b.it.date?-1:a.it.date>b.it.date?1:0);
-  const up=info.filter(x=>x.c.days>=0&&!x.it.ok);
+  const list=S.sort==='prio'?[...info].sort((a,b)=>a.rank-b.rank):[...info].sort((a,b)=>{const x=a.it.date||'9999',y=b.it.date||'9999';return x<y?-1:x>y?1:0});
+  const up=info.filter(x=>x.c.days!=null&&x.c.days>=0&&!x.it.ok);
   const remH=up.reduce((s,x)=>s+x.c.rem,0);
   const last=up.length?Math.max(...up.map(x=>x.c.days)):0;
   const perDay=last>0?remH/last:remH;
   PERDAY=perDay;tbl(ord);week(ord);extras();
   document.getElementById('stats').innerHTML=
-    `<div class="stat"><b>${fa(up.length,0)}</b><span>آزمون باقی‌مانده</span></div>
+    `<div class="stat"><b>${fa(up.length,0)}</b><span>درس با موعد باقی‌مانده</span></div>
      <div class="stat"><b>${fa(remH)}</b><span>جمع ساعت باقی‌مانده</span></div>
-     <div class="stat"><b>${fa(last,0)}</b><span>روز تا آخرین آزمون</span></div>
+     <div class="stat"><b>${fa(last,0)}</b><span>روز تا آخرین موعد</span></div>
      <div class="stat"><b>${fa(perDay)}</b><span>ساعت مطالعه در هر روز</span></div>`;
   const c=S.cfg;
   document.getElementById('bar').innerHTML=
@@ -228,20 +232,20 @@ function render(){
      <button class="btn" data-act="reset">${resetArm?'مطمئنید؟ دوباره بزنید':'شروع از نو'}</button>`;
   document.getElementById('grid').innerHTML=!list.length?EMPTY:list.map(({it,c,rank})=>{
     const dots=(f)=>[1,2,3,4,5].map(n=>`<button class="dot ${it[f]>=n?'on':''}" data-act="set" data-id="${it.id}" data-f="${f}" data-v="${n}">${fa(n,0)}</button>`).join('');
-    const label=it.ok?'تمام شد ✓':c.days<0?'برگزار شد':c.days===0?'امروز':c.days===1?'فردا':fa(c.days,0)+' روز مانده';
+    const label=it.ok?'تمام شد ✓':c.days==null?'بدون موعد':c.days<0?'برگزار شد':c.days===0?'امروز':c.days===1?'فردا':fa(c.days,0)+' روز مانده';
     return `<div class="card st-${c.st}" data-id="${it.id}">
       <div class="top"><div class="rank" title="اولویت مطالعه">${(c.days<0||it.ok)?'✓':fa(rank,0)}</div>
         <input class="name" type="text" data-id="${it.id}" data-f="name" value="${esc(it.name)}">
         <button class="x" data-act="ok" data-id="${it.id}" title="تیک: تمام شد">${it.ok?'↩':'☑'}</button><button class="x" data-act="del" data-id="${it.id}" title="حذف">✕</button></div>
-      <div class="meta"><span class="d">${dfmt.format(parse(it.date))}</span><span class="chip">${label}</span></div>
-      <div class="row"><span>تاریخ آزمون</span><input type="date" data-id="${it.id}" data-f="date" value="${it.date}"></div>
+      <div class="meta"><span class="d">${(it.date?dfmt.format(parse(it.date)):'بدون موعد')}</span><span class="chip">${label}</span></div>
+      <div class="row"><span>موعد / آزمون (اختیاری)</span><input type="date" data-id="${it.id}" data-f="date" value="${it.date}"></div>
       <div class="row"><span>سختی درس</span><div class="dots">${dots('diff')}</div></div>
       <div class="row"><span>تسلط فعلی</span><div class="dots">${dots('mast')}</div></div>
       <div class="hrs">
-        <div class="box">ساعت پیشنهادی<b>${fa(c.sug)}</b></div>
-        <div class="box">ساعت دلخواه<input type="number" min="0" step="0.5" placeholder="${fa(c.sug)}" data-id="${it.id}" data-f="custom" value="${it.custom==null?'':it.custom}"></div>
+        <div class="box">${c.free?'هدف هفتگی پیشنهادی':'ساعت پیشنهادی'}<b>${fa(c.sug)}</b></div>
+        <div class="box">${c.free?'هدف هفتگی دلخواه':'ساعت دلخواه'}<input type="number" min="0" step="0.5" placeholder="${fa(c.sug)}" data-id="${it.id}" data-f="custom" value="${it.custom==null?'':it.custom}"></div>
       </div>
-      <div class="box">ساعت مطالعه‌شده<div class="stepper"><button data-act="step" data-id="${it.id}" data-v="-0.5">−</button><b>${fa(it.done)}</b><button data-act="step" data-id="${it.id}" data-v="0.5">+</button><span style="margin-inline-start:auto">از ${fa(c.fin)} ساعت</span></div></div>
+      ${c.free?`<div class="box">این هفته: <b>${fa(c.done)}</b> از ${fa(c.fin)} ساعت<br><small>با تیک‌زدن پارت‌های برنامهٔ هفتگی پر می‌شود</small></div>`:`<div class="box">ساعت مطالعه‌شده<div class="stepper"><button data-act="step" data-id="${it.id}" data-v="-0.5">−</button><b>${fa(it.done)}</b><button data-act="step" data-id="${it.id}" data-v="0.5">+</button><span style="margin-inline-start:auto">از ${fa(c.fin)} ساعت</span></div></div>`}
       <div class="prog"><i style="width:${Math.round(c.pct*100)}%"></i></div>
       <div class="foot"><span>پیشرفت ${fa(Math.round(c.pct*100),0)}٪</span><span>${fa(c.rem)} ساعت باقی‌مانده</span></div>
     </div>`;}).join('');
@@ -280,7 +284,7 @@ document.addEventListener('change',e=>{
   else if(t.dataset.p){const p=S.parts.find(x=>x.id===t.dataset.id);if(t.dataset.p==='h')p.h=Math.max(0.5,+t.value||1);else p.sub=t.value}
   else if(t.dataset.f){const it=find(t.dataset.id);const f=t.dataset.f;
     if(f==='custom')it.custom=t.value===''?null:Math.max(0,+t.value);
-    else if(f==='date'){if(t.value)it.date=t.value}
+    else if(f==='date'){it.date=t.value}
     else it[f]=t.value||'درس';}
   else return;
   save();render();
@@ -290,14 +294,14 @@ const iso=d=>`${d.getFullYear()}-${p2(d.getMonth()+1)}-${p2(d.getDate())}`;
 function wstart(){const t=today();return new Date(t.getFullYear(),t.getMonth(),t.getDate()-(t.getDay()+1)%7+wk*7)}
 function tbl(ord){
   const rows=ord.map(({it,c,rank})=>{const dn=it.ok||c.days<0;
-    const lb=it.ok?'تمام شد':c.days<0?'برگزار شد':c.days===0?'امروز':fa(c.days,0)+' روز';
+    const lb=it.ok?'تمام شد':c.days==null?'بدون موعد':c.days<0?'برگزار شد':c.days===0?'امروز':fa(c.days,0)+' روز';
     return `<tr class="st-${c.st} ${dn?'dn':''}"><td><input type="checkbox" class="ck" data-act="ok" data-id="${it.id}" ${it.ok?'checked':''}></td>
       <td><span class="rk">${dn?'✓':fa(rank,0)}</span></td><td class="nm"><b>${esc(it.name)}</b></td>
-      <td>${dfmt.format(parse(it.date))}</td><td><span class="pill">${lb}</span></td>
+      <td>${(it.date?dfmt.format(parse(it.date)):'بدون موعد')}</td><td><span class="pill">${lb}</span></td>
       <td>${fa(c.rem)} ساعت</td><td>${fa(Math.round(c.pct*100),0)}٪</td>
       <td class="mv"><button data-act="mv" data-id="${it.id}" data-v="-1" title="بالاتر">▲</button> <button data-act="mv" data-id="${it.id}" data-v="1" title="پایین‌تر">▼</button></td></tr>`}).join('');
   document.getElementById('tbl').innerHTML=`<div class="tbh"><span>درس تمام‌شده را تیک بزنید؛ با ▲▼ اولویت را خودتان تغییر دهید.</span>${S.manual?'<button class="btn" data-act="auto">↺ برگشت به اولویت خودکار</button>':'<span>اولویت: خودکار</span>'}</div>
-    <table class="tb"><thead><tr><th>تمام شد</th><th>اولویت</th><th>درس</th><th>تاریخ آزمون</th><th>زمان</th><th>ساعت باقی‌مانده</th><th>پیشرفت</th><th>جابه‌جایی</th></tr></thead><tbody>${rows||'<tr><td colspan="8" class="mt" style="text-align:center">هنوز درسی اضافه نشده.</td></tr>'}</tbody></table>`;
+    <table class="tb"><thead><tr><th>تمام شد</th><th>اولویت</th><th>درس</th><th>موعد / آزمون</th><th>زمان</th><th>ساعت باقی‌مانده</th><th>پیشرفت</th><th>جابه‌جایی</th></tr></thead><tbody>${rows||'<tr><td colspan="8" class="mt" style="text-align:center">هنوز درسی اضافه نشده.</td></tr>'}</tbody></table>`;
 }
 function week(ord){
   const st=wstart(),t=today();
@@ -408,12 +412,12 @@ if(sb)sb.auth.onAuthStateChange((ev,session)=>{
 accUI();
 
 /* ===== افزودن درس و برنامه‌ساز هوشمند ===== */
-const EMPTY=`<div class="panel" style="grid-column:1/-1;text-align:center;padding:30px"><div style="font-size:40px">📚</div><b>هنوز درسی اضافه نکرده‌اید</b><p class="mt">اول درس‌ها و تاریخ امتحانشان را اضافه کنید؛ بعد با «برنامه‌ساز هوشمند» برنامهٔ هفتگی خودکار بسازید.</p><button class="btn pri" data-act="add">+ افزودن اولین درس</button></div>`;
+const EMPTY=`<div class="panel" style="grid-column:1/-1;text-align:center;padding:30px"><div style="font-size:40px">📚</div><b>هنوز درسی اضافه نکرده‌اید</b><p class="mt">درس‌هایتان را اضافه کنید — تاریخ آزمون اختیاری است؛ درس‌های بدون موعد با هدف هفتگی برنامه‌ریزی می‌شوند. بعد با «برنامه‌ساز هوشمند» برنامهٔ هفتگی خودکار بسازید.</p><button class="btn pri" data-act="add">+ افزودن اولین درس</button></div>`;
 const DN=['شنبه', 'یکشنبه', 'دوشنبه', 'سه\u200cشنبه', 'چهارشنبه', 'پنج\u200cشنبه', 'جمعه'];
 function openAdd(){$('amsg').textContent='';$('ov2').classList.add('on');setTimeout(()=>$('an').focus(),50)}
 function addSubject(cont){
   const name=$('an').value.trim(),date=$('ad').value;
-  if(!name||!date){$('amsg').textContent='نام درس و تاریخ آزمون را وارد کنید.';return}
+  if(!name){$('amsg').textContent='نام درس را وارد کنید.';return}
   S.items.push({id:'n'+(uid++),name,date,diff:+$('adf').value,mast:+$('amf').value,custom:null,done:0,ok:false});
   save();render();
   if(cont){$('an').value='';$('amsg').textContent='✓ «'+name+'» اضافه شد؛ درس بعدی را وارد کنید.';$('an').focus()}else $('ov2').classList.remove('on');
@@ -421,40 +425,51 @@ function addSubject(cont){
 function openPlan(){
   const v=(S.cfg.plan&&S.cfg.plan.hrs)||[2,2,2,2,2,3,2];
   $('pdays').innerHTML=DN.map((n,i)=>{const g=(i+6)%7;return `<label>${n}<input type="number" min="0" max="16" step="0.5" id="ph${g}" value="${v[g]}"></label>`}).join('');
-  $('pbuf').value=S.cfg.buf;$('pmsg').textContent='';$('ov3').classList.add('on');
+  $('pbuf').value=S.cfg.buf;$('pwk').value=(S.cfg.plan&&S.cfg.plan.wks)||4;$('pmsg').textContent='';$('ov3').classList.add('on');
 }
-function smartPlan(hrs,buf,clear){
+function smartPlan(hrs,buf,clear,wks){
   const t=today();
   if(clear)S.parts=S.parts.filter(p=>!p.auto||p.done);
-  const act=S.items.filter(i=>!i.ok).map(i=>({it:i,c:calc(i)})).filter(x=>x.c.days>=1);
-  if(!act.length)return 'درس فعالی با امتحان آینده وجود ندارد؛ اول درس اضافه کنید.';
-  const need={},ex={};
-  act.forEach(x=>{const sc=S.parts.filter(p=>!p.done&&p.sub===x.it.id).reduce((s,p)=>s+p.h,0);need[x.it.id]=Math.max(0,x.c.rem-sc);ex[x.it.id]=parse(x.it.date)});
-  const last=Math.max(...act.map(x=>x.c.days));let made=0,tot=0,prev=new Set();
-  for(let i=0;i<last;i++){
+  const act=S.items.filter(i=>!i.ok).map(i=>({it:i,c:calc(i)})).filter(x=>x.c.free||x.c.days>=1);
+  if(!act.length)return 'درسی برای برنامه‌ریزی نیست؛ اول درس اضافه کنید.';
+  const wkey=d=>iso(new Date(d.getFullYear(),d.getMonth(),d.getDate()-(d.getDay()+1)%7));
+  const sched=(id,f)=>S.parts.filter(p=>p.sub===id&&f(p)).reduce((s,p)=>s+p.h,0);
+  const need={},ex={},nw={};
+  act.forEach(x=>{if(!x.c.free){const id=x.it.id;need[id]=Math.max(0,x.c.rem-sched(id,p=>!p.done));ex[id]=parse(x.it.date)}});
+  const dated=act.filter(x=>!x.c.free);
+  let H=dated.length?Math.max(...dated.map(x=>x.c.days)):0;
+  if(act.some(x=>x.c.free)){const e=new Date(t.getFullYear(),t.getMonth(),t.getDate()-(t.getDay()+1)%7+wks*7-1);H=Math.max(H,Math.round((e-t)/864e5)+1)}
+  const wneed=(x,k)=>{const key=x.it.id+'|'+k;if(!(key in nw))nw[key]=Math.max(0,x.c.fin-sched(x.it.id,p=>wkey(parse(p.day))===k));return key};
+  let made=0,tot=0,prev=new Set();
+  for(let i=0;i<H;i++){
     const d=new Date(t.getFullYear(),t.getMonth(),t.getDate()+i),k=iso(d);
     if(S.rest[k]){prev=new Set();continue}
     let cap=hrs[d.getDay()]*(1-buf/100)-S.parts.filter(p=>p.day===k).reduce((s,p)=>s+p.h,0);
-    const cnt={};let g=0;
+    const cnt={},wkd=wkey(d),dleft=7-(d.getDay()+1)%7;let g=0;
     while(cap>=0.5&&g++<40){
-      let best=null,bs=0;
-      act.forEach(x=>{const id=x.it.id;if(need[id]<0.05||(cnt[id]||0)>=2)return;const dl=Math.round((ex[id]-d)/864e5);if(dl<1)return;
-        let sc=need[id]/dl*(1+0.15*x.it.diff);if(cnt[id])sc*=0.5;else if(prev.has(id))sc*=0.9;if(sc>bs){bs=sc;best=x}});
+      let best=null,bs=0,bkey=null;
+      act.forEach(x=>{const id=x.it.id;if((cnt[id]||0)>=2)return;
+        let n,dl,key=null;
+        if(x.c.free){key=wneed(x,wkd);n=nw[key];dl=dleft}else{n=need[id];dl=Math.round((ex[id]-d)/864e5);if(dl<1)return}
+        if(n<0.05)return;
+        let sc=n/dl*(1+0.15*x.it.diff);if(cnt[id])sc*=0.5;else if(prev.has(id))sc*=0.9;
+        if(sc>bs){bs=sc;best=x;bkey=key}});
       if(!best)break;
-      const id=best.it.id;let h=Math.min(1,need[id],cap);h=Math.max(0.5,Math.round(h*2)/2);
-      S.parts.push({id:'p'+(uid++),day:k,sub:id,h,done:false,auto:true});need[id]-=h;cap-=h;cnt[id]=(cnt[id]||0)+1;made++;tot+=h;
+      const id=best.it.id,n=bkey?nw[bkey]:need[id];let h=Math.min(1,n,cap);h=Math.max(0.5,Math.round(h*2)/2);
+      S.parts.push({id:'p'+(uid++),day:k,sub:id,h,done:false,auto:true});
+      if(bkey)nw[bkey]-=h;else need[id]-=h;cap-=h;cnt[id]=(cnt[id]||0)+1;made++;tot+=h;
     }
     prev=new Set(Object.keys(cnt));
   }
-  const left=Object.values(need).reduce((s,v)=>s+Math.max(0,v),0);
-  return `✅ ${fa(made,0)} پارت (${fa(tot)} ساعت) ساخته شد.`+(left>0.5?` ⚠️ حدود ${fa(left)} ساعت جا نشد؛ ساعت روزانه را بیشتر یا ذخیرهٔ شناور را کمتر کنید.`:' همهٔ ساعت‌ها قبل از امتحان‌ها جا شد.');
+  const left=[...Object.values(need),...Object.values(nw)].reduce((s,v)=>s+Math.max(0,v),0);
+  return `✅ ${fa(made,0)} پارت (${fa(tot)} ساعت) ساخته شد.`+(left>0.5?` ⚠️ حدود ${fa(left)} ساعت جا نشد؛ ساعت روزانه را بیشتر یا ذخیرهٔ شناور را کمتر کنید.`:' همهٔ ساعت‌ها جا شد.');
 }
 $('asv').onclick=()=>addSubject(false);$('asn').onclick=()=>addSubject(true);$('acl').onclick=()=>$('ov2').classList.remove('on');
 $('pcl').onclick=()=>$('ov3').classList.remove('on');
 $('pgo').onclick=()=>{
   const hrs=[0,1,2,3,4,5,6].map(g=>Math.max(0,+$('ph'+g).value||0)),buf=Math.min(40,Math.max(0,+$('pbuf').value||0));
-  S.cfg.buf=buf;S.cfg.plan={hrs};wk=0;
-  const m=smartPlan(hrs,buf,$('pclr').checked);save();render();$('pmsg').textContent=m;
+  const wks=Math.min(12,Math.max(1,+$('pwk').value||4));S.cfg.buf=buf;S.cfg.plan={hrs,wks};wk=0;
+  const m=smartPlan(hrs,buf,$('pclr').checked,wks);save();render();$('pmsg').textContent=m;
 };
 render();
 </script>
